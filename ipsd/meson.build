@@ -1,25 +1,49 @@
-if ipsd_py_venv != '' and ipsd_py_venv_site == ''
-  error('`ipsd_venv_site` cannot be undefined if `ipsd_venv` is set.')
-endif
-
-ipsd_src = ['support/python.c', 'articulate.c', 'dispatch.c', 'ipsd.c', 'seatbelt.c']
-
+ipsd_src = ['articulate.c', 'dispatch.c', 'ipsd.c', 'seatbelt.c', 'support/host.c']
 ipsd_deps = [aux_dep, libmicrohttpd_dep]
 
-if ipsd_enable_python
-  ipsd_deps += python_dep
-endif
-
 ipsd_c_args = [
-  '-DIPSD_PORT=' + ipsd_port.to_string(),
-  '-DIPSD_PY_VENV="' + ipsd_py_venv + '"',
-  '-DIPSD_PY_VENV_ISOLATED=' + ipsd_py_venv_isolated.to_string(),
-  '-DISPD_PY_VENV_SITE="' + ipsd_py_venv_site + '"',
+  '-DIPSD_LANGUAGE="' + ipsd_language + '"',
+  '-DIPSD_HELPER_NAME="ipsd-' + ipsd_language + '"',
 ]
+
+if ipsd_language == 'python'
+  python_config = custom_target(
+    'python_config',
+    input: ['support/python/gen_python_config.py', 'support/python/runner.py'],
+    output: 'python_config.h',
+    command: [python, '-I', '@INPUT0@', ipsd_py_venv, '@INPUT1@', '@OUTPUT@'],
+    build_always_stale: true,
+  )
+
+  executable(
+    'ipsd-python',
+    ['support/python/python_helper.c', 'seatbelt.c', python_config],
+    dependencies: [aux_dep, python_dep],
+    install: true,
+  )
+else
+  r_config = custom_target(
+    'r_config',
+    input: ['support/r/gen_r_config.R', 'support/r/runner.R'],
+    output: 'r_config.h',
+    command: [rscript, '--vanilla', '@INPUT0@', ipsd_r_library, '@INPUT1@', '@OUTPUT@'],
+    build_always_stale: true,
+  )
+
+  executable(
+    'ipsd-r',
+    ['support/r/r_helper.c', 'seatbelt.c', r_config],
+    dependencies: [aux_dep, r_dep],
+    build_rpath: r_libdir,
+    install_rpath: r_libdir,
+    install: true,
+  )
+endif
 
 executable(
   'ipsd',
   ipsd_src,
   dependencies: ipsd_deps,
   c_args: ipsd_c_args,
+  install: true,
 )

@@ -4,12 +4,12 @@
 #include <aux/complain.h>
 #include <aux/memory/memory.h>
 #include <aux/memory/system.h>
+#include <errno.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-extern int errno;
 
 struct Allocation {
     char magic[sizeof(IPSD_ALLOCATION_MAGIC) - 1];

@@ -1,10 +1,14 @@
 #ifndef IPSD_DISPATCH_H
 #define IPSD_DISPATCH_H
 
-#include "language.h"
-#include <aux/memory/memory.h>
-#include <microhttpd.h>
+#include "articulate.h"
 
-struct MHD_Response *ipsd_dispatch_interpreter_process(char *source, enum IPSD_Language language);
+#include <stddef.h>
+
+void ipsd_dispatch_interpreter_process(
+  struct IPSD_Articulation *articulation,
+  const char *request,
+  size_t length
+);
 
 #endif /* IPSD_DISPATCH_H */

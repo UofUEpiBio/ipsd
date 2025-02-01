@@ -19,6 +19,12 @@ static const char *get_default_message(int status_code) {
         return "500 Internal Server Error";
     case MHD_HTTP_METHOD_NOT_ALLOWED:
         return "405 Method Not Allowed";
+    case MHD_HTTP_CONTENT_TOO_LARGE:
+        return "413 Content Too Large";
+    case MHD_HTTP_NOT_IMPLEMENTED:
+        return "501 Not Implemented";
+    case MHD_HTTP_GATEWAY_TIMEOUT:
+        return "504 Gateway Timeout";
     default:
         return "No entry in message humanization table, check MDN.";
     }
@@ -40,7 +46,7 @@ void ipsd_articulation_from_status_code(struct IPSD_Articulation *articulation, 
     articulation->type = IPSD_ARTICULATION_JSON;
     articulation->code = status_code;
     articulation->response = MHD_create_response_from_buffer(
-      strlen(error_message), (void *)error_message, MHD_RESPMEM_PERSISTENT
+      strlen(error_message), (void *)error_message, MHD_RESPMEM_MUST_COPY
     );
 }
 
@@ -63,7 +69,7 @@ void ipsd_articulation_with_custom_message(
     articulation->type = IPSD_ARTICULATION_JSON;
     articulation->code = status_code;
     articulation->response = MHD_create_response_from_buffer(
-      strlen(error_message), (void *)error_message, MHD_RESPMEM_PERSISTENT
+      strlen(error_message), (void *)error_message, MHD_RESPMEM_MUST_COPY
     );
 }
 
@@ -83,7 +89,7 @@ void ipsd_articulation_from_errno(struct IPSD_Articulation *articulation, const 
     articulation->type = IPSD_ARTICULATION_JSON;
     articulation->code = errno;
     articulation->response = MHD_create_response_from_buffer(
-      strlen(error_message), (void *)error_message, MHD_RESPMEM_PERSISTENT
+      strlen(error_message), (void *)error_message, MHD_RESPMEM_MUST_COPY
     );
 }
 

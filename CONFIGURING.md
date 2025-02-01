@@ -7,39 +7,27 @@ a GCC/Clang invocation (i.e.`-D${NAME}=${VALUE}`).
 
 **Name**             |**Description**
 :-------------------:|:----------:
-`ipsd_port`          |The port to host the REST server on.
-`ipsd_enable_python` |Enable Python language support. Requires `libPython`.
+`ipsd_language`      |The one language to build for.
 
 ## Python Options
 
-**Name**                |**Description**
-:----------------------:|:----------:
-`ipsd_py_venv`          |`PYTHONHOME` is set to this in the runner process, if isolated.
-`ipsd_py_venv_isolated` |If the Python virtual environment is completely isolated.
-`ipsd_py_venv_site`     |`PYTHONPATH` is set to this in the runner process.
+These apply when `ipsd_language` is `python`, which requires `libpython`.
 
-### `ipsd_py_venv`
+**Name**       |**Description**
+:-------------:|:----------:
+`ipsd_py_venv` |Absolute path of the virtual environment to build against.
 
-- If the value is non-empty, the script execution environment will use the
-specified virtual environment.
+The virtual environment must contain `cloudpickle` as well as any other packages you antipate users requiring.
 
-- The `PYTHONHOME` environment variable is set to the path of the virtual
-environment if `IPSD_PY_VENV_ISOLATED` is true.
+## R Options
 
-### `ipsd_py_venv_isolated`
+These apply when `ipsd_language` is `r`, which requires R built with `libR`.
 
-- When set to a non-zero value, the `PYTHONHOME` environment variable is set to
-`IPSD_PY_VENV`. This effectively isolates the virtual environment from the system
-Python installation.
+**Name**         |**Description**
+:---------------:|:----------:
+`ipsd_rscript`   |`Rscript` of the R installation to build against.
+`ipsd_r_library` |Absolute path of the `renv` library, as given by `renv::paths$library()`.
 
-- Isolated mode ensures the script runs strictly within the virtual environment
-without referencing the global Python setup.
-
-### `ipsd_py_venv_site`
-
-- This path is set as the `PYTHONPATH` environment variable to ensure the Python
-interpreter can locate the installed packages in the virtual environment.
-
-- If `IPSD_PY_VENV` is empty (no virtual environment is configured), the
-directory is manually added to the Python `sys.path` at runtime using the
-`sys.path.insert` method.
+The library must contain `jsonlite` as well as any other packages you anticipate
+users requiring. Its packages must be real directories, not links into the
+`renv` cache (run `renv::isolate()` before doing anything).

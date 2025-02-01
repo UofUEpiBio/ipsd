@@ -1,6 +1,7 @@
-option('ipsd_port', type : 'integer', value : 8080, description : 'Port to listen on.')
-option('ipsd_enable_python', type : 'boolean', value : true, description : 'Enable Python language support.')
+option('ipsd_language', type : 'combo', choices : ['python', 'r'], value : 'python', description : 'Language to build IPSD for.')
 
-option('ipsd_py_venv', type : 'string', value : '', description : 'Python virtual environment to use (empty for none).')
-option('ipsd_py_venv_isolated', type : 'boolean', value : true, description : 'Is the Python virtual environment fully isolated?')
-option('ipsd_py_venv_site', type : 'string', value : '', description : 'Location of the Python virtual environment\'s site packages.')
+
+option('ipsd_py_venv', type : 'string', value : '', description : 'Virtual environment to build against (required for Python).')
+
+option('ipsd_rscript', type : 'string', value : 'Rscript', description : 'Rscript of the R installation to build against.')
+option('ipsd_r_library', type : 'string', value : '', description : 'renv library to build against (required for R).')

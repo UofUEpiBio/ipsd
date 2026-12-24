@@ -9,6 +9,12 @@ to run script code remotely over an HTTP connection, without putting the server
 _pre-provisioned_ environment over a network. This is ideal for workshops,
 hackathons, or technical product showcases.
 
+With each interpreter instance running in a lightweight sandbox, as well as a
+client-managed state architecture, IPSD is able to handle client populations
+that may be much higher than would otherwise be possible with a conventional
+container based aproach. This enables things like workshops to be easily hosted
+on-prem on a consumer-grade laptop, without having to bother with cloud providers.
+
 IPSD is written in C, and provides various security features.
 
 - Syscall Restriction

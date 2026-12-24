@@ -1,7 +1,7 @@
 # IPSD
 
 > IPSD has been superceeded in our organization by Posit Cloud. It is
-> unmaintained and not to be used, but is kept for providence.
+> in maintenance mode and not to be used, but is kept for providence.
 
 IPSD (or interpreter passthrough server daemon) is software that enables clients
 to run script code remotely over an HTTP connection, without putting the server
@@ -46,12 +46,15 @@ ninja
 Using IPSD is easy; you just start the daemon:
 
 ```
-ipsd --address 127.0.0.1 --port 8080 --timeout 30
+ipsd --address 127.0.0.1 --port 8080 --timeout 30 --memory 1024
 ```
 
 Up to one request per CPU runs at once. Use `-t` (`--threads`) to change that.
 Each running request has its own interpreter process, so lower it if memory is
 tight.
+
+Each request may use up to 1024 MiB of memory. Use `-m` (`--memory`, in MiB) to
+change that.
 
 Send code, along with the `state` from your previous response if you have one:
 

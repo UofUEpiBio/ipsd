@@ -1,5 +1,5 @@
 #include "articulate.h"
-#include "seatbelt.h"
+#include "seatbelt/seatbelt.h"
 #include "dispatch.h"
 #include "support/support.h"
 
@@ -29,11 +29,13 @@ static struct MHD_Daemon *daemon_oth;
 #define MAX_REQUEST (32 * 1024 * 1024)
 #define MAX_THREADS 1024
 #define MAX_TIMEOUT 86400
+#define MAX_MEMORY (1024 * 1024)
 #define CONNECTION_TIMEOUT 30U
 
 #define DEFAULT_ADDRESS "0.0.0.0"
 #define DEFAULT_PORT 8080
 #define DEFAULT_TIMEOUT 30
+#define DEFAULT_MEMORY 1024
 
 struct Request {
     char *data;
@@ -170,6 +172,7 @@ struct Options {
     uint16_t port;
     unsigned int timeout;
     unsigned int threads;
+    unsigned int memory;
 };
 
 union Address {
@@ -187,12 +190,14 @@ static unsigned int default_threads(void) {
 static void usage(FILE *stream) {
     fprintf(
       stream,
-      "Usage: %s [-a IP] [-p PORT] [-T SECONDS] [-t THREADS]\n"
-      "Options: --address/-a, --port/-p, --timeout/-T, --threads/-t, --help/-h\n"
-      "Defaults: " DEFAULT_ADDRESS " port %d, %d second timeout, one thread per CPU\n",
+      "Usage: %s [-a IP] [-p PORT] [-T SECONDS] [-t THREADS] [-m MIB]\n"
+      "Options: --address/-a, --port/-p, --timeout/-T, --threads/-t, --memory/-m, --help/-h\n"
+      "Defaults: " DEFAULT_ADDRESS
+      " port %d, %d second timeout, %d MiB of memory, one thread per CPU\n",
       ipsd_get_progname(),
       DEFAULT_PORT,
-      DEFAULT_TIMEOUT
+      DEFAULT_TIMEOUT,
+      DEFAULT_MEMORY
     );
 }
 
@@ -213,6 +218,7 @@ static struct Options parse_arguments(int argc, char *argv[]) {
       {"port", required_argument, NULL, 'p'},
       {"timeout", required_argument, NULL, 'T'},
       {"threads", required_argument, NULL, 't'},
+      {"memory", required_argument, NULL, 'm'},
       {"help", no_argument, NULL, 'h'},
       {NULL, 0, NULL, 0},
     };
@@ -222,10 +228,11 @@ static struct Options parse_arguments(int argc, char *argv[]) {
       .port = DEFAULT_PORT,
       .timeout = DEFAULT_TIMEOUT,
       .threads = default_threads(),
+      .memory = DEFAULT_MEMORY,
     };
     int option;
 
-    while ((option = getopt_long(argc, argv, "a:p:T:t:h", long_options, NULL)) != -1) {
+    while ((option = getopt_long(argc, argv, "a:p:T:t:m:h", long_options, NULL)) != -1) {
         switch (option) {
         case 'a':
             options.address = optarg;
@@ -241,6 +248,10 @@ static struct Options parse_arguments(int argc, char *argv[]) {
 
         case 't':
             options.threads = parse_number(optarg, "thread count", MAX_THREADS);
+            break;
+
+        case 'm':
+            options.memory = parse_number(optarg, "memory limit", MAX_MEMORY);
             break;
 
         case 'h':
@@ -295,7 +306,7 @@ int main(int argc, char *argv[]) {
     static struct IPSD_LibcData libc_data;
     ipsd_init_libc_allocator(&allocator, &libc_data);
 
-    if (ipsd_support_start(options.timeout) != 0) {
+    if (ipsd_support_start(options.timeout, (uint64_t)options.memory * 1024 * 1024) != 0) {
         return EXIT_FAILURE;
     }
 

@@ -20,6 +20,7 @@
 #include <unistd.h>
 
 #if defined(IPSD_PLAT_APPLE)
+#include <libproc.h>
 #include <mach-o/dyld.h>
 #endif /* IPSD_PLAT_APPLE */
 
@@ -27,10 +28,14 @@
 #define MAX_RESPONSE (64 * 1024 * 1024)
 #define STARTUP_TIMEOUT 300
 
+/* How often the limits are checked while a helper is quiet. */
+#define SAMPLE_MILLISECONDS 10
+
 static char helper_path[PATH_MAX];
 static char cache_path[PATH_MAX];
 static char environment_hash[65];
 static unsigned int request_timeout;
+static uint64_t memory_limit;
 
 static int find_helper(void) {
     char executable[PATH_MAX];
@@ -112,6 +117,15 @@ static void exec_helper(char *const argv[], char *const envp[], int input, int o
     setrlimit(RLIMIT_CPU, &cpu);
     setrlimit(RLIMIT_FSIZE, &file_size);
 
+#if !defined(IPSD_PLAT_APPLE)
+    /* macOS does not enforce this, so there the daemon watches the helper instead. */
+    struct rlimit data = {.rlim_cur = memory_limit, .rlim_max = memory_limit};
+
+    if (setrlimit(RLIMIT_DATA, &data) != 0) {
+        _exit(127);
+    }
+#endif /* IPSD_PLAT_APPLE */
+
     /* The daemon blocks some signals, and the mask would survive the exec. */
     sigset_t none;
     sigemptyset(&none);
@@ -128,19 +142,41 @@ static double now(void) {
     return time.tv_sec + time.tv_nsec / 1e9;
 }
 
+static bool over_memory(pid_t pid) {
+#if defined(IPSD_PLAT_APPLE)
+    struct rusage_info_v4 usage;
+
+    if (proc_pid_rusage(pid, RUSAGE_INFO_V4, (rusage_info_t *)&usage) != 0) {
+        return false;
+    }
+
+    /* The peak, so that a spike between two samples still counts. */
+    return usage.ri_lifetime_max_phys_footprint > memory_limit;
+#else
+    return false;
+#endif /* IPSD_PLAT_APPLE */
+}
+
+static int check_limits(pid_t pid, double deadline) {
+    if (over_memory(pid)) {
+        return 507;
+    }
+
+    return now() < deadline ? 200 : 504;
+}
+
 /* Returns an HTTP status code. */
-static int collect(int fd, int timeout, struct IPSD_SupportResult *result) {
-    const double deadline = now() + timeout;
+static int collect(int fd, pid_t pid, double deadline, struct IPSD_SupportResult *result) {
     size_t capacity = 0;
 
     for (;;) {
-        double remaining = deadline - now();
-        if (remaining <= 0) {
-            return 504;
+        int status = check_limits(pid, deadline);
+        if (status != 200) {
+            return status;
         }
 
         struct pollfd poll_fd = {.fd = fd, .events = POLLIN};
-        int ready = poll(&poll_fd, 1, (int)(remaining * 1000) + 1);
+        int ready = poll(&poll_fd, 1, SAMPLE_MILLISECONDS);
         if (ready < 0 && errno != EINTR) {
             return 500;
         }
@@ -178,6 +214,37 @@ static int collect(int fd, int timeout, struct IPSD_SupportResult *result) {
     }
 }
 
+static void discard(pid_t pid) {
+    kill(pid, SIGKILL);
+
+    while (waitpid(pid, NULL, 0) == -1 && errno == EINTR) {
+    }
+}
+
+static int reap(pid_t pid, double deadline, int *wait_status) {
+    const struct timespec pause = {.tv_nsec = SAMPLE_MILLISECONDS * 1000 * 1000};
+
+    for (;;) {
+        pid_t reaped = waitpid(pid, wait_status, WNOHANG);
+        if (reaped == pid) {
+            return 200;
+        }
+
+        if (reaped == -1 && errno != EINTR) {
+            return 500;
+        }
+
+        int status = check_limits(pid, deadline);
+        if (status != 200) {
+            discard(pid);
+
+            return status;
+        }
+
+        nanosleep(&pause, NULL);
+    }
+}
+
 static void run_helper(
   char *const argv[],
   char *const envp[],
@@ -208,16 +275,19 @@ static void run_helper(
     }
 
     close(pipefd[1]);
-    result->status = collect(pipefd[0], timeout, result);
+
+    const double deadline = now() + timeout;
+    result->status = collect(pipefd[0], pid, deadline, result);
     close(pipefd[0]);
 
     if (result->status != 200) {
-        kill(pid, SIGKILL);
+        discard(pid);
+
+        return;
     }
 
     int wait_status;
-    while (waitpid(pid, &wait_status, 0) == -1 && errno == EINTR) {
-    }
+    result->status = reap(pid, deadline, &wait_status);
 
     if (result->status == 200 && (!WIFEXITED(wait_status) || WEXITSTATUS(wait_status) != 0)) {
         result->status = WIFSIGNALED(wait_status) && WTERMSIG(wait_status) == SIGXCPU ? 504 : 500;
@@ -228,8 +298,9 @@ static void run_helper(
     }
 }
 
-int ipsd_support_start(unsigned int timeout) {
+int ipsd_support_start(unsigned int timeout, uint64_t memory) {
     request_timeout = timeout;
+    memory_limit = memory;
 
     if (find_helper() != 0 || make_directory(cache_path) != 0) {
         ipsd_error("failed to prepare the interpreter helper: %s", strerror(errno));

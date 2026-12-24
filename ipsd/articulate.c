@@ -25,6 +25,8 @@ static const char *get_default_message(int status_code) {
         return "501 Not Implemented";
     case MHD_HTTP_GATEWAY_TIMEOUT:
         return "504 Gateway Timeout";
+    case MHD_HTTP_INSUFFICIENT_STORAGE:
+        return "507 Insufficient Storage";
     default:
         return "No entry in message humanization table, check MDN.";
     }

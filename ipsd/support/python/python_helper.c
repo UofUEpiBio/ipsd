@@ -2,7 +2,7 @@
 #include <Python.h>
 
 #include "python_config.h"
-#include "../../seatbelt.h"
+#include "../../seatbelt/seatbelt.h"
 
 #include <aux/entry.h>
 

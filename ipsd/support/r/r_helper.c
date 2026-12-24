@@ -6,7 +6,7 @@
 #include <R_ext/Parse.h>
 
 #include "r_config.h"
-#include "../../seatbelt.h"
+#include "../../seatbelt/seatbelt.h"
 
 #include <aux/entry.h>
 

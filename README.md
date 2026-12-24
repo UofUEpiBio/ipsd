@@ -1,11 +1,12 @@
 # IPSD
 
-> IPSD is unfinished software; see `TODO.md`.
+> IPSD has been superceeded in our organization by Posit Cloud. It is
+> unmaintained and not to be used, but is kept for providence.
 
 IPSD (or interpreter passthrough server daemon) is software that enables clients
 to run script code remotely over an HTTP connection, without putting the server
-(and its stewards) in grave peril. The server daemon allows access to a
-*pre-provisioned* environment over a network. This is ideal for workshops,
+(and its stewards) in peril. The server daemon allows access to a
+_pre-provisioned_ environment over a network. This is ideal for workshops,
 hackathons, or technical product showcases.
 
 IPSD is written in C, and provides various security features.
@@ -34,20 +35,10 @@ See the below table.
 
 Please see `CONFIGURING.md`, as special care must be taken as to language virtual environments.
 
-Finally, you can compile.
-
 ```bash
-# Get
-git clone https://github.com/UofUEpiBio/ipsd.git
-cd ipsd
-
-# Compile
 meson setup build ${YOUR_CONFIGURATION_STRING}
 cd build
 ninja
-
-# Install, optional
-sudo ninja install
 ```
 
 ## Usage
@@ -79,9 +70,3 @@ facility to do that.
 It is recommended to place IPSD behind a reverse proxy, and run all
 communication over HTTPS/TLS. You can use [Nginx](https://nginx.org/) or
 [Caddy](https://caddyserver.com/) for this.
-
-## Disclaimer
-
-The authors of this software, nor any organization they are associated with,
-may be held responsible--legally and morally--for any damages caused by this
-software.
